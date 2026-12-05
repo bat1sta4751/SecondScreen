@@ -1,0 +1,31 @@
+# .NET build outputs
+desktop/bin/
+desktop/obj/
+*.pdb
+*.user
+
+# Android / Gradle build outputs
+android/.gradle/
+android/app/build/
+android/build/
+android/local.properties
+*.iml
+*.apk
+*.aab
+*.keystore
+*.jks
+
+# Third-party Platform-Tools binaries (download separately; see tools/README.md)
+tools/platform-tools/
+
+# Packaged outputs, logs & IDE folders
+dist/
+*.log
+*.tmp
+.env
+.env.*
+.vs/
+.idea/
+.vscode/
+Thumbs.db
+.DS_Store

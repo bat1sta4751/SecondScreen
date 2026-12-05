@@ -1,0 +1,165 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/rootContainer"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="#000000">
+
+    <!-- Fullscreen hardware-decoded video surface -->
+    <com.secondscreen.app.AspectSurfaceView
+        android:id="@+id/videoSurface"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:layout_gravity="center" />
+
+    <!-- Minimal AMOLED-black waiting screen (hidden once video arrives) -->
+    <LinearLayout
+        android:id="@+id/waitingOverlay"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="#000000"
+        android:gravity="center"
+        android:orientation="vertical"
+        android:padding="32dp">
+
+        <ImageView
+            android:layout_width="76dp"
+            android:layout_height="76dp"
+            android:contentDescription="SecondScreen icon"
+            android:src="@drawable/ic_launcher_fg" />
+
+        <TextView
+            android:id="@+id/waitingTitle"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="18dp"
+            android:text="Waiting for PC over USB..."
+            android:textColor="#F3F5FA"
+            android:textSize="20sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/waitingSubtitle"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:gravity="center"
+            android:text="Plug in USB cable and open SecondScreen on Windows.\nThis screen connects automatically."
+            android:textColor="#8E96AB"
+            android:textSize="13.5sp" />
+
+        <TextView
+            android:id="@+id/waitingStatusBadge"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="20dp"
+            android:background="@drawable/pill_bg"
+            android:paddingHorizontal="16dp"
+            android:paddingVertical="8dp"
+            android:text="USB Port 27183 · Listening"
+            android:textColor="#93C5FD"
+            android:textSize="12sp" />
+    </LinearLayout>
+
+    <!-- Floating Quick-Hide HUD Bar (tap screen to toggle) -->
+    <LinearLayout
+        android:id="@+id/hudBar"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="top|center_horizontal"
+        android:layout_marginTop="18dp"
+        android:background="@drawable/pill_bg"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingHorizontal="14dp"
+        android:paddingVertical="9dp"
+        android:visibility="gone">
+
+        <View
+            android:id="@+id/hudDot"
+            android:layout_width="8dp"
+            android:layout_height="8dp"
+            android:layout_marginEnd="10dp"
+            android:background="#22C55E" />
+
+        <TextView
+            android:id="@+id/hudStatsText"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:fontFamily="monospace"
+            android:text="60.0 fps · 4 ms · 18.0 Mbps · 1920×1200"
+            android:textColor="#F3F5FA"
+            android:textSize="12.5sp" />
+
+        <View
+            android:layout_width="1dp"
+            android:layout_height="18dp"
+            android:layout_marginHorizontal="12dp"
+            android:background="#33FFFFFF" />
+
+        <TextView
+            android:id="@+id/btnPinStats"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginEnd="6dp"
+            android:background="@drawable/btn_chip_bg"
+            android:paddingHorizontal="10dp"
+            android:paddingVertical="5dp"
+            android:text="Pin Stats"
+            android:textColor="#E2E8F0"
+            android:textSize="12sp" />
+
+        <TextView
+            android:id="@+id/btnOrientation"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginEnd="6dp"
+            android:background="@drawable/btn_chip_bg"
+            android:paddingHorizontal="10dp"
+            android:paddingVertical="5dp"
+            android:text="Auto"
+            android:textColor="#E2E8F0"
+            android:textSize="12sp" />
+
+        <TextView
+            android:id="@+id/btnScaleMode"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginEnd="6dp"
+            android:background="@drawable/btn_chip_bg"
+            android:paddingHorizontal="10dp"
+            android:paddingVertical="5dp"
+            android:text="Fit"
+            android:textColor="#E2E8F0"
+            android:textSize="12sp" />
+
+        <TextView
+            android:id="@+id/btnHideHud"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:background="@drawable/btn_chip_bg"
+            android:paddingHorizontal="10dp"
+            android:paddingVertical="5dp"
+            android:text="Hide"
+            android:textColor="#93C5FD"
+            android:textSize="12sp" />
+    </LinearLayout>
+
+    <!-- Optional Pinned Mini Corner Stats Pill (shown only when user pins stats) -->
+    <TextView
+        android:id="@+id/pinnedStatsPill"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="top|end"
+        android:layout_marginTop="12dp"
+        android:layout_marginEnd="14dp"
+        android:background="@drawable/pill_bg"
+        android:fontFamily="monospace"
+        android:paddingHorizontal="10dp"
+        android:paddingVertical="5dp"
+        android:text="60 fps · 4 ms · 18M"
+        android:textColor="#E2E8F0"
+        android:textSize="11sp"
+        android:visibility="gone" />
+
+</FrameLayout>
