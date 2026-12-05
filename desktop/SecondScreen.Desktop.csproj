@@ -23,7 +23,7 @@
 
   <ItemGroup>
     <PackageReference Include="Vortice.Direct3D11" Version="3.6.2" />
-    <PackageReference Include="Vortice.DXGI" Version="3.6.2" />
+    <PackageReference Include="Vortice.DXGI" Version="3.8.3" />
     <PackageReference Include="Vortice.MediaFoundation" Version="3.6.2" />
     <PackageReference Include="Vortice.Mathematics" Version="1.9.3" />
   </ItemGroup>
