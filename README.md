@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/bat1sta4751/SecondScreen/actions/workflows/ci.yml/badge.svg)](https://github.com/bat1sta4751/SecondScreen/actions/workflows/ci.yml)
 [![CodeQL](https://github.com/bat1sta4751/SecondScreen/actions/workflows/codeql.yml/badge.svg)](https://github.com/bat1sta4751/SecondScreen/actions/workflows/codeql.yml)
-[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+[![License: GPL-3.0](https://img.shields.io/badge/License-GPL--3.0-blue.svg)](LICENSE)
 
 Turn any Android tablet (or phone) into a crisp, low-latency **second monitor over USB** with automatic plug-in detection, auto-open, and automatic single-display revert on unplug.
 
@@ -70,4 +70,4 @@ SecondScreen is built with local-first security in mind (see [SECURITY.md](SECUR
 
 ## License
 
-SecondScreen is released under the [MIT License](LICENSE). See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) for third-party library attributions.
+SecondScreen is released under the [GNU General Public License v3.0 (GPL-3.0)](LICENSE). See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) for third-party library attributions.
