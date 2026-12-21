@@ -13,6 +13,9 @@ public sealed class DxgiScreenCapturer : IDisposable
     private ID3D11DeviceContext? _context;
     private IDXGIOutputDuplication? _duplication;
     private ID3D11Texture2D? _stagingTexture;
+    private uint _stagingWidth;
+    private uint _stagingHeight;
+    private Format _stagingFormat;
 
     private byte[]? _lastBgra;
     private byte[]? _pointerShapeBuffer;
@@ -100,23 +103,20 @@ public sealed class DxgiScreenCapturer : IDisposable
 
             _duplication = chosenOutput.DuplicateOutput(_device);
 
-            var stagingDesc = new Texture2DDescription
+            var duplDesc = _duplication.Description;
+            if (duplDesc.ModeDescription.Width > 0 && duplDesc.ModeDescription.Height > 0)
             {
-                Width = (uint)SourceWidth,
-                Height = (uint)SourceHeight,
-                MipLevels = 1,
-                ArraySize = 1,
-                Format = Format.B8G8R8A8_UNorm,
-                SampleDescription = new SampleDescription(1, 0),
-                Usage = ResourceUsage.Staging,
-                BindFlags = BindFlags.None,
-                CPUAccessFlags = CpuAccessFlags.Read,
-                MiscFlags = ResourceOptionFlags.None
-            };
-            _stagingTexture = _device.CreateTexture2D(stagingDesc);
+                int physW = (int)duplDesc.ModeDescription.Width;
+                int physH = (int)duplDesc.ModeDescription.Height;
+                if (duplDesc.Rotation is ModeRotation.Rotate90 or ModeRotation.Rotate270)
+                {
+                    (physW, physH) = (physH, physW);
+                }
+                SourceWidth = physW;
+                SourceHeight = physH;
+            }
 
-            int bgraLen = SourceWidth * SourceHeight * 4;
-            _lastBgra = new byte[bgraLen];
+            EnsureStagingTexture((uint)SourceWidth, (uint)SourceHeight, Format.B8G8R8A8_UNorm);
             _hasFrame = false;
             return true;
         }
@@ -190,18 +190,23 @@ public sealed class DxgiScreenCapturer : IDisposable
                 if (frameInfo.LastPresentTime != 0 || !_hasFrame)
                 {
                     using var tex = desktopResource.QueryInterface<ID3D11Texture2D>();
-                    _context.CopyResource(_stagingTexture, tex);
+                    var texDesc = tex.Description;
+                    EnsureStagingTexture(texDesc.Width, texDesc.Height, texDesc.Format);
+                    if (_stagingTexture != null && _lastBgra != null)
+                    {
+                        _context.CopyResource(_stagingTexture, tex);
 
-                    var mapped = _context.Map(_stagingTexture, 0, MapMode.Read, Vortice.Direct3D11.MapFlags.None);
-                    try
-                    {
-                        CopyMappedToBgra(mapped.DataPointer, (int)mapped.RowPitch, _lastBgra, SourceWidth, SourceHeight);
-                        _hasFrame = true;
-                        gotNewDesktop = true;
-                    }
-                    finally
-                    {
-                        _context.Unmap(_stagingTexture, 0);
+                        var mapped = _context.Map(_stagingTexture, 0, MapMode.Read, Vortice.Direct3D11.MapFlags.None);
+                        try
+                        {
+                            CopyMappedToBgra(mapped.DataPointer, (int)mapped.RowPitch, _lastBgra, SourceWidth, SourceHeight, _stagingFormat);
+                            _hasFrame = true;
+                            gotNewDesktop = true;
+                        }
+                        finally
+                        {
+                            _context.Unmap(_stagingTexture, 0);
+                        }
                     }
                 }
             }
@@ -242,13 +247,92 @@ public sealed class DxgiScreenCapturer : IDisposable
         return 1;
     }
 
-    private static unsafe void CopyMappedToBgra(IntPtr srcPtr, int rowPitch, byte[] dst, int width, int height)
+    private void EnsureStagingTexture(uint width, uint height, Format format)
+    {
+        if (_device == null || width == 0 || height == 0)
+            return;
+
+        if (_stagingTexture != null && _stagingWidth == width && _stagingHeight == height && _stagingFormat == format)
+            return;
+
+        _stagingTexture?.Dispose();
+        var stagingDesc = new Texture2DDescription
+        {
+            Width = width,
+            Height = height,
+            MipLevels = 1,
+            ArraySize = 1,
+            Format = format,
+            SampleDescription = new SampleDescription(1, 0),
+            Usage = ResourceUsage.Staging,
+            BindFlags = BindFlags.None,
+            CPUAccessFlags = CpuAccessFlags.Read,
+            MiscFlags = ResourceOptionFlags.None
+        };
+        _stagingTexture = _device.CreateTexture2D(stagingDesc);
+        _stagingWidth = width;
+        _stagingHeight = height;
+        _stagingFormat = format;
+        SourceWidth = (int)width;
+        SourceHeight = (int)height;
+
+        int bgraLen = SourceWidth * SourceHeight * 4;
+        if (_lastBgra == null || _lastBgra.Length != bgraLen)
+        {
+            _lastBgra = new byte[bgraLen];
+        }
+
+        _mapX = null;
+        _mapY = null;
+    }
+
+    private static unsafe void CopyMappedToBgra(IntPtr srcPtr, int rowPitch, byte[] dst, int width, int height, Format format)
     {
         int rowBytes = width * 4;
         fixed (byte* pDst = dst)
         {
             byte* pSrc = (byte*)srcPtr;
-            if (rowPitch == rowBytes)
+            if (format == Format.R10G10B10A2_UNorm)
+            {
+                for (int y = 0; y < height; y++)
+                {
+                    uint* srcRow = (uint*)(pSrc + (long)y * rowPitch);
+                    byte* dstRow = pDst + (long)y * rowBytes;
+                    for (int x = 0; x < width; x++)
+                    {
+                        uint px = srcRow[x];
+                        byte r = (byte)((px & 0x3FFu) >> 2);
+                        byte g = (byte)(((px >> 10) & 0x3FFu) >> 2);
+                        byte b = (byte)(((px >> 20) & 0x3FFu) >> 2);
+                        int idx = x << 2;
+                        dstRow[idx] = b;
+                        dstRow[idx + 1] = g;
+                        dstRow[idx + 2] = r;
+                        dstRow[idx + 3] = 255;
+                    }
+                }
+            }
+            else if (format == Format.R16G16B16A16_Float)
+            {
+                for (int y = 0; y < height; y++)
+                {
+                    ushort* srcRow = (ushort*)(pSrc + (long)y * rowPitch);
+                    byte* dstRow = pDst + (long)y * rowBytes;
+                    for (int x = 0; x < width; x++)
+                    {
+                        int srcIdx = x << 2;
+                        float rLin = Math.Clamp((float)BitConverter.UInt16BitsToHalf(srcRow[srcIdx]), 0f, 1f);
+                        float gLin = Math.Clamp((float)BitConverter.UInt16BitsToHalf(srcRow[srcIdx + 1]), 0f, 1f);
+                        float bLin = Math.Clamp((float)BitConverter.UInt16BitsToHalf(srcRow[srcIdx + 2]), 0f, 1f);
+                        int dstIdx = x << 2;
+                        dstRow[dstIdx] = (byte)Math.Clamp((int)(MathF.Pow(bLin, 1f / 2.2f) * 255f + 0.5f), 0, 255);
+                        dstRow[dstIdx + 1] = (byte)Math.Clamp((int)(MathF.Pow(gLin, 1f / 2.2f) * 255f + 0.5f), 0, 255);
+                        dstRow[dstIdx + 2] = (byte)Math.Clamp((int)(MathF.Pow(rLin, 1f / 2.2f) * 255f + 0.5f), 0, 255);
+                        dstRow[dstIdx + 3] = 255;
+                    }
+                }
+            }
+            else if (rowPitch == rowBytes)
             {
                 long total = (long)rowBytes * height;
                 Buffer.MemoryCopy(pSrc, pDst, total, total);
@@ -551,6 +635,9 @@ public sealed class DxgiScreenCapturer : IDisposable
         _duplication = null;
         _stagingTexture?.Dispose();
         _stagingTexture = null;
+        _stagingWidth = 0;
+        _stagingHeight = 0;
+        _stagingFormat = Format.Unknown;
         _context?.Dispose();
         _context = null;
         _device?.Dispose();
