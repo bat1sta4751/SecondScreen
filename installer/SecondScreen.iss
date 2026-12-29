@@ -14,6 +14,13 @@ AppPublisher={#MyAppPublisher}
 AppPublisherURL={#MyAppURL}
 AppSupportURL={#MyAppURL}/issues
 AppUpdatesURL={#MyAppURL}/releases
+AppMutex=SecondScreen_Desktop_SingleInstance_v1
+VersionInfoVersion={#MyAppVersion}.0
+VersionInfoCompany={#MyAppPublisher}
+VersionInfoDescription={#MyAppName} Setup
+VersionInfoProductName={#MyAppName}
+VersionInfoProductVersion={#MyAppVersion}
+VersionInfoCopyright=Copyright (C) 2026 {#MyAppPublisher} (GPL-3.0)
 LicenseFile=..\LICENSE
 DefaultDirName={autopf}\{#MyAppName}
 DefaultGroupName={#MyAppName}
@@ -22,10 +29,11 @@ PrivilegesRequired=lowest
 PrivilegesRequiredOverridesAllowed=dialog
 OutputDir=..\dist
 OutputBaseFilename=SecondScreen-Setup
-Compression=lzma2/ultra64
-SolidCompression=yes
+Compression=lzma2
+SolidCompression=no
 WizardStyle=modern
 CloseApplications=yes
+CloseApplicationsFilter=*.exe
 RestartApplications=no
 UsePreviousAppDir=yes
 UsePreviousTasks=yes
@@ -61,16 +69,14 @@ Filename: "{app}\{#MyAppExeName}"; Description: "Launch {#MyAppName}"; Flags: no
 var
   IsExistingInstall: Boolean;
   InstalledVersionStr: String;
-  ExistingUninstallStr: String;
 
-function GetInstalledInfo(var Ver, UninstStr: String): Boolean;
+function GetInstalledInfo(var Ver: String): Boolean;
 var
   SubKey: String;
   RootKey: Integer;
 begin
   Result := False;
   Ver := '';
-  UninstStr := '';
   SubKey := 'Software\Microsoft\Windows\CurrentVersion\Uninstall\{7D2C8E4B-59A4-4C91-9A2E-8B1E4F3D2A90}_is1';
 
   RootKey := HKCU;
@@ -83,8 +89,6 @@ begin
 
   Result := True;
   RegQueryStringValue(RootKey, SubKey, 'DisplayVersion', Ver);
-  if not RegQueryStringValue(RootKey, SubKey, 'UninstallString', UninstStr) then
-    RegQueryStringValue(RootKey, SubKey, 'QuietUninstallString', UninstStr);
 end;
 
 function ExtractVersionPart(var S: String): Integer;
@@ -146,9 +150,8 @@ begin
   Result := True;
   IsExistingInstall := False;
   InstalledVersionStr := '';
-  ExistingUninstallStr := '';
 
-  if GetInstalledInfo(InstalledVersionStr, ExistingUninstallStr) then
+  if GetInstalledInfo(InstalledVersionStr) then
   begin
     IsExistingInstall := True;
     if not WizardSilent then
@@ -177,49 +180,6 @@ begin
         Result := False;
     end;
   end;
-end;
-
-procedure StopRunningInstances();
-var
-  ResultCode: Integer;
-begin
-  Exec(ExpandConstant('{sys}\taskkill.exe'), '/F /IM {#MyAppExeName}', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
-  Exec(ExpandConstant('{sys}\taskkill.exe'), '/F /IM adb.exe', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
-  Sleep(400);
-end;
-
-function ExtractExecutablePath(const CmdLine: String): String;
-var
-  S: String;
-  ExePos: Integer;
-begin
-  S := RemoveQuotes(Trim(CmdLine));
-  ExePos := Pos('.exe', LowerCase(S));
-  if ExePos > 0 then
-    Result := Copy(S, 1, ExePos + 3)
-  else
-    Result := S;
-end;
-
-function PrepareToInstall(var NeedsRestart: Boolean): String;
-var
-  UninstExe: String;
-  ResultCode: Integer;
-begin
-  StopRunningInstances();
-
-  if IsExistingInstall and (ExistingUninstallStr <> '') then
-  begin
-    UninstExe := ExtractExecutablePath(ExistingUninstallStr);
-    if FileExists(UninstExe) then
-    begin
-      Exec(UninstExe, '/VERYSILENT /NORESTART /SUPPRESSMSGBOXES', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
-      Sleep(500);
-      StopRunningInstances();
-    end;
-  end;
-
-  Result := '';
 end;
 
 function IsFreshInstall(): Boolean;
