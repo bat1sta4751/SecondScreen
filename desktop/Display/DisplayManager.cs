@@ -161,6 +161,16 @@ public static class DisplayManager
     }
 
     /// <summary>
+    /// Returns the (PositionX, PositionY) desktop coordinates of the currently active virtual display,
+    /// or null if no virtual display is active.
+    /// </summary>
+    public static (int X, int Y)? GetActiveVirtualDisplayPosition()
+    {
+        var virt = EnumerateDisplays(includeInactiveVirtual: false).FirstOrDefault(d => d.IsVirtual);
+        return virt != null ? (virt.PositionX, virt.PositionY) : null;
+    }
+
+    /// <summary>
     /// True if a Virtual Display Driver is installed on the system (even if currently detached/standby).
     /// </summary>
     public static bool HasVirtualDisplayDriver()
@@ -184,9 +194,9 @@ public static class DisplayManager
 
     /// <summary>
     /// Re-attaches/extends the Virtual Display so Windows exposes it as an extended second monitor.
-    /// Preserves the user's saved Windows Display layout (Left/Right/Top/Bottom) via CCD topology.
+    /// Preserves existing physical monitor modes and optionally restores a preferred desktop position.
     /// </summary>
-    public static bool TryEnableVirtualDisplay()
+    public static bool TryEnableVirtualDisplay(int? preferredPosX = null, int? preferredPosY = null)
     {
         if (HasActiveVirtualDisplay())
             return true;
@@ -197,10 +207,18 @@ public static class DisplayManager
         try
         {
             // Method 1: Ask Windows CCD to switch to Extend topology (exact equivalent of Win+P -> Extend).
-            // This restores the user's saved monitor position, resolution, and DPI scaling from Windows' database.
-            int res = SetDisplayConfig(0, IntPtr.Zero, 0, IntPtr.Zero, SDC_APPLY | SDC_TOPOLOGY_EXTEND);
-            if (res == ERROR_SUCCESS && HasActiveVirtualDisplay())
-                return true;
+            // Only do this on single-monitor PCs; on 2+ physical monitor PCs SDC_TOPOLOGY_EXTEND succeeds
+            // without activating the virtual display.
+            int activePhysicalCount = EnumerateDisplays(includeInactiveVirtual: false).Count(d => !d.IsVirtual);
+            if (activePhysicalCount <= 1)
+            {
+                int res = SetDisplayConfig(0, IntPtr.Zero, 0, IntPtr.Zero, SDC_APPLY | SDC_TOPOLOGY_EXTEND);
+                if (res == ERROR_SUCCESS && HasActiveVirtualDisplay())
+                {
+                    ApplyPreferredVirtualDisplayPosition(preferredPosX, preferredPosY);
+                    return true;
+                }
+            }
 
             // Method 2: Explicitly activate a virtual display path from QDC_ALL_PATHS
             if (TryQueryPaths(QDC_ALL_PATHS, out var allPaths, out var allModes))
@@ -231,30 +249,57 @@ public static class DisplayManager
                     candidate.sourceInfo.modeInfoIdx = DISPLAYCONFIG_PATH_MODE_IDX_INVALID;
                     candidate.targetInfo.modeInfoIdx = DISPLAYCONFIG_PATH_MODE_IDX_INVALID;
 
-                    // Clear mode indices on active paths too so Windows cleanly assigns/restores modes
-                    for (int i = 0; i < activePaths.Count; i++)
-                    {
-                        var ap = activePaths[i];
-                        ap.sourceInfo.modeInfoIdx = DISPLAYCONFIG_PATH_MODE_IDX_INVALID;
-                        ap.targetInfo.modeInfoIdx = DISPLAYCONFIG_PATH_MODE_IDX_INVALID;
-                        activePaths[i] = ap;
-                    }
-
                     activePaths.Add(candidate);
                     var pathArray = activePaths.ToArray();
+
+                    // First attempt: preserve existing DISPLAYCONFIG_MODE_INFO entries and modeInfoIdx
+                    // for all currently active physical paths so multi-monitor layout/modes stay intact.
                     int setRes = SetDisplayConfig(
                         (uint)pathArray.Length, pathArray,
-                        0, null,
+                        (uint)allModes.Length, allModes,
                         SDC_APPLY | SDC_USE_SUPPLIED_DISPLAY_CONFIG | SDC_ALLOW_CHANGES | SDC_SAVE_TO_DATABASE);
 
+                    if (setRes != ERROR_SUCCESS || !HasActiveVirtualDisplay())
+                    {
+                        // Fallback: clear all mode indices and let Windows re-resolve modes.
+                        for (int i = 0; i < pathArray.Length; i++)
+                        {
+                            pathArray[i].sourceInfo.modeInfoIdx = DISPLAYCONFIG_PATH_MODE_IDX_INVALID;
+                            pathArray[i].targetInfo.modeInfoIdx = DISPLAYCONFIG_PATH_MODE_IDX_INVALID;
+                        }
+
+                        setRes = SetDisplayConfig(
+                            (uint)pathArray.Length, pathArray,
+                            0, null,
+                            SDC_APPLY | SDC_USE_SUPPLIED_DISPLAY_CONFIG | SDC_ALLOW_CHANGES | SDC_SAVE_TO_DATABASE);
+                    }
+
                     if (setRes == ERROR_SUCCESS && HasActiveVirtualDisplay())
+                    {
+                        ApplyPreferredVirtualDisplayPosition(preferredPosX, preferredPosY);
                         return true;
+                    }
                 }
             }
         }
         catch { }
 
-        return HasActiveVirtualDisplay();
+        bool active = HasActiveVirtualDisplay();
+        if (active)
+            ApplyPreferredVirtualDisplayPosition(preferredPosX, preferredPosY);
+        return active;
+    }
+
+    private static void ApplyPreferredVirtualDisplayPosition(int? preferredPosX, int? preferredPosY)
+    {
+        if (!preferredPosX.HasValue || !preferredPosY.HasValue)
+            return;
+
+        var virt = EnumerateDisplays(includeInactiveVirtual: false).FirstOrDefault(d => d.IsVirtual);
+        if (virt != null && (virt.PositionX != preferredPosX.Value || virt.PositionY != preferredPosY.Value))
+        {
+            TrySetDisplayPosition(virt.DeviceName, preferredPosX.Value, preferredPosY.Value);
+        }
     }
 
     /// <summary>
@@ -459,6 +504,31 @@ public static class DisplayManager
             }
         };
         return DisplayConfigGetDeviceInfo(ref info) == ERROR_SUCCESS ? (info.adapterDevicePath ?? "") : "";
+    }
+
+    /// <summary>
+    /// Attempts to change the desktop position (coordinates) of the specified display.
+    /// Returns true if applied cleanly.
+    /// </summary>
+    public static bool TrySetDisplayPosition(string deviceName, int posX, int posY)
+    {
+        try
+        {
+            var mode = new DEVMODE { dmSize = (ushort)Marshal.SizeOf<DEVMODE>() };
+            if (!EnumDisplaySettingsEx(deviceName, ENUM_CURRENT_SETTINGS, ref mode, 0))
+                return false;
+
+            mode.dmFields = DM_POSITION;
+            mode.dmPositionX = posX;
+            mode.dmPositionY = posY;
+
+            int result = ChangeDisplaySettingsEx(deviceName, ref mode, IntPtr.Zero, CDS_UPDATEREGISTRY, IntPtr.Zero);
+            return result == DISP_CHANGE_SUCCESSFUL;
+        }
+        catch
+        {
+            return false;
+        }
     }
 
     /// <summary>

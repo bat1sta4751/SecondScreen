@@ -49,3 +49,8 @@ SecondScreen is designed to stream your Windows desktop exclusively over USB to 
 5. **Automated Security Checks**
    - GitHub CodeQL static analysis runs on C# and Kotlin code on every push, pull request, and weekly schedule.
    - Dependabot monitors NuGet, Gradle, and GitHub Actions dependencies for known vulnerabilities.
+
+6. **Installer & Release Integrity**
+   - The Windows installer uses per-user installation (`PrivilegesRequired=lowest`) and `desktop/app.manifest` declares `requestedExecutionLevel level="asInvoker"` — no unnecessary elevation, hidden `taskkill` invocations, or silent nested uninstallers are used.
+   - The optional Virtual Display Driver task downloads the official upstream installer (`VirtualDriverControl-2.0.1-x64.exe`) via Inno Setup's native `CreateDownloadPage` with **pinned SHA-256 verification** before launching it (no third-party driver binaries are bundled in `SecondScreen-Setup.exe`).
+   - Every GitHub Release publishes `SHA256SUMS.txt` for verifying downloaded artifacts; optional Authenticode signing support is built into `installer/SecondScreen.iss` (see [`installer/SIGNING.md`](installer/SIGNING.md)).

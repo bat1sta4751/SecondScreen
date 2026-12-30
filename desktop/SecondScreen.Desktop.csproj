@@ -13,14 +13,29 @@
     <RootNamespace>SecondScreen.Desktop</RootNamespace>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <NoWarn>$(NoWarn);WFO0003</NoWarn>
-    <Version>1.0.1</Version>
+    <Version>1.0.2</Version>
+    <AssemblyVersion>1.0.2.0</AssemblyVersion>
+    <FileVersion>1.0.2.0</FileVersion>
     <Product>SecondScreen</Product>
+    <AssemblyTitle>SecondScreen</AssemblyTitle>
+    <Company>Borras</Company>
+    <Authors>Borras</Authors>
+    <Description>Minimal, low-latency USB second monitor host for Android on Windows</Description>
+    <Copyright>Copyright (C) 2026 Borras (GPL-3.0)</Copyright>
+    <RepositoryUrl>https://github.com/bat1sta4751/SecondScreen</RepositoryUrl>
+    <PackageLicenseExpression>GPL-3.0-only</PackageLicenseExpression>
+    <ApplicationIcon>Assets\SecondScreen.ico</ApplicationIcon>
   </PropertyGroup>
 
   <PropertyGroup Condition="'$(Configuration)' == 'Release'">
     <DebugType>none</DebugType>
     <DebugSymbols>false</DebugSymbols>
   </PropertyGroup>
+
+  <ItemGroup>
+    <Resource Include="Assets\SecondScreen.ico" />
+    <Resource Include="Assets\SecondScreen.png" />
+  </ItemGroup>
 
   <ItemGroup>
     <PackageReference Include="Vortice.Direct3D11" Version="3.9.0" />

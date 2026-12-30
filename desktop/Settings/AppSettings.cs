@@ -17,6 +17,8 @@ public sealed class AppSettings
     public string ScaleMode { get; set; } = "fit"; // "fit", "fill", "stretch"
     public bool ApplyResolutionToVirtualDisplay { get; set; } = true;
     public bool AutoManageVirtualDisplay { get; set; } = true;
+    public int? VirtualDisplayPosX { get; set; }
+    public int? VirtualDisplayPosY { get; set; }
     public bool ShowCursor { get; set; } = true;
     public bool AutoConnectAndLaunch { get; set; } = true;
     public bool MinimizeToTrayOnClose { get; set; } = true;

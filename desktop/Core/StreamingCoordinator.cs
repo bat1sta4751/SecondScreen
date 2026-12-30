@@ -108,6 +108,7 @@ public sealed class StreamingCoordinator : IDisposable
             {
                 Task.Run(() =>
                 {
+                    SaveCurrentVirtualDisplayPositionIfChanged();
                     DisplayManager.TryDisableVirtualDisplay();
                     DisplaysTopologyChanged?.Invoke();
                     EmitTelemetry();
@@ -147,13 +148,29 @@ public sealed class StreamingCoordinator : IDisposable
         Task.Run(() =>
         {
             if (enable)
-                DisplayManager.TryEnableVirtualDisplay();
+            {
+                DisplayManager.TryEnableVirtualDisplay(_settings.VirtualDisplayPosX, _settings.VirtualDisplayPosY);
+            }
             else
+            {
+                SaveCurrentVirtualDisplayPositionIfChanged();
                 DisplayManager.TryDisableVirtualDisplay();
+            }
 
             DisplaysTopologyChanged?.Invoke();
             EmitTelemetry();
         });
+    }
+
+    private void SaveCurrentVirtualDisplayPositionIfChanged()
+    {
+        var pos = DisplayManager.GetActiveVirtualDisplayPosition();
+        if (pos.HasValue && (_settings.VirtualDisplayPosX != pos.Value.X || _settings.VirtualDisplayPosY != pos.Value.Y))
+        {
+            _settings.VirtualDisplayPosX = pos.Value.X;
+            _settings.VirtualDisplayPosY = pos.Value.Y;
+            _settings.Save();
+        }
     }
 
     private void OnUsbDevicesChanged(List<AdbDeviceInfo> devices)
@@ -223,6 +240,7 @@ public sealed class StreamingCoordinator : IDisposable
 
                     if (DisplayManager.HasActiveVirtualDisplay())
                     {
+                        SaveCurrentVirtualDisplayPositionIfChanged();
                         DisplayManager.TryDisableVirtualDisplay();
                         DisplaysTopologyChanged?.Invoke();
                         EmitTelemetry();
@@ -322,7 +340,7 @@ public sealed class StreamingCoordinator : IDisposable
                 !DisplayManager.HasActiveVirtualDisplay() &&
                 DisplayManager.HasVirtualDisplayDriver())
             {
-                if (DisplayManager.TryEnableVirtualDisplay())
+                if (DisplayManager.TryEnableVirtualDisplay(_settings.VirtualDisplayPosX, _settings.VirtualDisplayPosY))
                 {
                     // Allow Windows DWM & DXGI time to initialize the newly extended monitor
                     Thread.Sleep(450);
@@ -367,6 +385,8 @@ public sealed class StreamingCoordinator : IDisposable
 
             _activeDisplayLabel = display.DisplayLabel;
             _activeDisplayIsVirtual = display.IsVirtual;
+            if (display.IsVirtual)
+                SaveCurrentVirtualDisplayPositionIfChanged();
             _activeResolution = $"{targetW}×{targetH} @ {targetFps}fps";
             _activeEncoderName = encoder.EncoderName;
 
@@ -407,7 +427,7 @@ public sealed class StreamingCoordinator : IDisposable
                 bool forceKey = needFirstFrame || _keyframeRequested;
                 if (_keyframeRequested) _keyframeRequested = false;
 
-                bool forceOutput = forceKey || (++idleCounter >= Math.Max(15, targetFps / 2));
+                bool forceOutput = forceKey || (++idleCounter >= Math.Max(2, targetFps / 15));
 
                 int capTimeout = Math.Max(2, (int)(frameIntervalMs * 0.6));
                 int capStatus = capturer.CaptureToNv12(nv12Buffer, targetW, targetH, capTimeout, _settings.ShowCursor, forceOutput);
@@ -521,6 +541,7 @@ public sealed class StreamingCoordinator : IDisposable
         // Cleanly revert Windows back to physical display(s) on app exit
         if (_settings.AutoManageVirtualDisplay && DisplayManager.HasActiveVirtualDisplay())
         {
+            SaveCurrentVirtualDisplayPositionIfChanged();
             DisplayManager.TryDisableVirtualDisplay();
         }
     }

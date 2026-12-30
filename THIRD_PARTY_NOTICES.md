@@ -28,3 +28,4 @@ SecondScreen uses the following open-source libraries and interacts with optiona
 - **Virtual Display Driver (Optional, user-installed for Extended Monitor mode)**
   - Project: https://github.com/VirtualDrivers/Virtual-Display-Driver
   - License: MIT License
+  - Note: The Windows installer can optionally download the official MIT-licensed `VirtualDriverControl` installer directly from upstream GitHub Releases with pinned SHA-256 verification; it is not bundled in this repository or inside `SecondScreen-Setup.exe`.
