@@ -18,3 +18,4 @@ dotnet build desktop/SecondScreen.Desktop.csproj -c Release --warnaserror
 - Preserve per-session 256-bit auth token validation, safe `ArgumentList` ADB execution with serial allowlisting, and `allowBackup="false"`.
 - Preserve **GPL-3.0** license consistency and keep `THIRD_PARTY_NOTICES.md` accurate.
 - Never commit secrets, build outputs (`bin/`, `obj/`, APKs, installers), or hardcoded local machine paths.
+- **Local Handoff (Private / Never Commit):** If a local `HANDOFF.md` exists in the repo root (git-excluded via `.git/info/exclude`), keep it updated after major code changes, PR merges, or releases — and **never** stage or commit `HANDOFF.md` to this public repository.
